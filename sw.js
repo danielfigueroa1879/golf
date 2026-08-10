@@ -1,9 +1,9 @@
-const CACHE_NAME = 'admin-os10-v20';
+const CACHE_NAME = 'admin-os10-v21';
 const ASSETS = [
   './pages/admin.html',
   './pages/modificar.html',
-  './assets/css/style.css?v=3.20',
-  './assets/js/app.js?v=3.20',
+  './assets/css/style.css?v=3.21',
+  './assets/js/app.js?v=3.21',
   './assets/images/logo-os10.webp',
   './assets/images/logo-os.webp',
   './favicon/favicon.ico',
