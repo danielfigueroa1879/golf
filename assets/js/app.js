@@ -446,30 +446,63 @@ async function saveState() {
 }
 
 // SINCRONIZACIÓN EN TIEMPO REAL DESDE SUPABASE
+// Margen para cambios locales aún NO confirmados por el servidor. Un guardia
+// que solo existe localmente y es más antiguo que esto se considera BORRADO
+// en el servidor y se descarta (así una eliminación hecha en otro dispositivo
+// siempre se propaga, aunque la lista de borrados se hubiera perdido).
+const RESYNC_GRACE_MS = 15000;
+
 function applyRemoteState(newState) {
   if (!newState) return;
 
   const incomingGuards  = newState.guards  || [];
   const incomingDeleted = newState.deleted || [];
-
-  // Absorber tombstones remotos: una eliminación hecha en otro dispositivo
-  // también debe respetarse aquí (y recordarse localmente).
   if (incomingDeleted.length) addLocalTombstones(incomingDeleted);
 
-  // Fusionar el estado remoto DENTRO del local (no reemplazar a ciegas).
-  // Así un cambio local recién hecho no se pierde, y un cambio remoto más
-  // nuevo sí entra. computers se deriva de los guardias fusionados.
-  const merged = mergeGuardLists(state.guards, incomingGuards, incomingDeleted);
-  const mergedComputers = deriveComputers(merged.guards);
+  const incomingById = new Map();
+  for (const g of incomingGuards) if (g && g.id) incomingById.set(g.id, g);
 
-  const newGuardsJson = JSON.stringify(merged.guards);
+  const tombstones = new Set([...getLocalTombstones(), ...incomingDeleted]);
+  const now = Date.now();
+  const result = [];
+  const seen = new Set();
+
+  // 1) Recorrer los guardias LOCALES.
+  for (const local of state.guards) {
+    if (!local || !local.id) continue;
+    if (tombstones.has(local.id)) continue;           // borrado explícito → fuera
+    seen.add(local.id);
+    const remote = incomingById.get(local.id);
+    if (remote) {
+      result.push(pickNewerGuard(local, remote));     // en ambos → gana el más nuevo
+    } else {
+      // Solo local: se conserva únicamente si es un cambio MUY reciente que el
+      // servidor quizá aún no refleja. Si es antiguo → fue borrado en el
+      // servidor y se descarta (confiar en el servidor).
+      const age = now - (Number(local.updatedAt) || 0);
+      if (age < RESYNC_GRACE_MS) result.push(local);
+    }
+  }
+
+  // 2) Guardias que están en el servidor y no en local → agregarlos.
+  for (const remote of incomingGuards) {
+    if (!remote || !remote.id || seen.has(remote.id)) continue;
+    if (tombstones.has(remote.id)) continue;
+    result.push(remote);
+  }
+
+  result.sort((a, b) =>
+    String(a.orderNum || 'zzz').localeCompare(String(b.orderNum || 'zzz')));
+
+  const mergedComputers = deriveComputers(result);
+  const newGuardsJson = JSON.stringify(result);
   const newComputersJson = JSON.stringify(mergedComputers);
   if (newGuardsJson === JSON.stringify(state.guards) &&
       newComputersJson === JSON.stringify(state.computers)) {
     return;
   }
 
-  state.guards = merged.guards;
+  state.guards = result;
   state.computers = mergedComputers;
   localStorage.setItem(`os10_guards_${selectedDate}`, newGuardsJson);
   localStorage.setItem(`os10_computers_${selectedDate}`, newComputersJson);
@@ -509,6 +542,22 @@ function initSupabaseSync() {
   // Respaldo por polling: garantiza sincronización aunque el WebSocket falle
   // (redes móviles, wifi restrictiva, proxies, etc.)
   setInterval(pollRemoteState, 5000);
+
+  // RE-SINCRONIZACIÓN INSTANTÁNEA al volver a la app.
+  // Los navegadores de celular CONGELAN los temporizadores y cortan el
+  // WebSocket cuando la app pasa a segundo plano o se bloquea la pantalla.
+  // Por eso, al reabrir, hay que jalar el estado más reciente de inmediato
+  // (si no, se ven datos viejos —"fantasmas"— hasta que refrescas a mano).
+  const resyncNow = () => {
+    if (document.visibilityState === "hidden") return;
+    pollRemoteState();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resyncNow();
+  });
+  window.addEventListener("focus", resyncNow);
+  window.addEventListener("online", resyncNow);
+  window.addEventListener("pageshow", resyncNow); // volver con el botón atrás / bfcache
 }
 
 // DOM ELEMENTS (Check if they exist before using them)
