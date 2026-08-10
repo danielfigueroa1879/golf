@@ -225,18 +225,11 @@ async function loadState() {
   } else {
     state.guards = [];
   }
-  
-  if (savedPcs) {
-    state.computers = JSON.parse(savedPcs);
-  } else {
-    state.computers = {
-      1: { status: "Disponible", guardId: null },
-      2: { status: "Disponible", guardId: null },
-      3: { status: "Disponible", guardId: null },
-      4: { status: "Disponible", guardId: null }
-    };
-  }
-  
+
+  // computers SIEMPRE derivado de los guardias (ignoramos savedPcs para que
+  // no arrastre PCs "Ocupado" fantasma de una sesión anterior).
+  state.computers = deriveComputers(state.guards);
+
   if (savedAuth === "true") {
     state.isAdminAuthenticated = true;
   } else {
@@ -280,12 +273,18 @@ async function loadState() {
       // si no hay datos para hoy, simplemente arrancamos con estado vacío.
 
       if (!error && data && data.state) {
-        state.guards = data.state.guards || [];
-        state.computers = data.state.computers || state.computers;
-        
+        const remoteGuards  = data.state.guards  || [];
+        const remoteDeleted = data.state.deleted || [];
+        if (remoteDeleted.length) addLocalTombstones(remoteDeleted);
+
+        // Filtrar borrados + ordenar; computers SIEMPRE derivado de guards.
+        const merged = mergeGuardLists([], remoteGuards, remoteDeleted);
+        state.guards = merged.guards;
+        state.computers = deriveComputers(merged.guards);
+
         localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(state.guards));
         localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
-        
+
         renderAll();
       }
     } catch (err) {
@@ -307,7 +306,85 @@ function markGuardDeleted(guardId) {
   } catch (_) {}
 }
 
+// Devuelve los IDs borrados registrados en este dispositivo (tombstones).
+function getLocalTombstones() {
+  try { return JSON.parse(localStorage.getItem(`os10_deleted_${selectedDate}`) || '[]'); }
+  catch (_) { return []; }
+}
+
+// Añade IDs a los tombstones locales (idempotente).
+function addLocalTombstones(ids) {
+  if (!ids || !ids.length) return;
+  const set = new Set(getLocalTombstones());
+  ids.forEach(id => set.add(id));
+  localStorage.setItem(`os10_deleted_${selectedDate}`, JSON.stringify([...set]));
+}
+
+// ============================================================================
+// FUENTE ÚNICA DE VERDAD DE LOS COMPUTADORES
+// Un PC está "Ocupado" SÓLO si existe un guardia con status "En Examen" y
+// pcAssigned == ese PC. El estado de los 4 PCs se DERIVA siempre de los
+// guardias; nunca se guarda como dato independiente que pueda quedar
+// desincronizado entre celulares (esa era la causa de los PCs fantasma).
+// ============================================================================
+function deriveComputers(guards) {
+  const comps = {
+    1: { status: "Disponible", guardId: null },
+    2: { status: "Disponible", guardId: null },
+    3: { status: "Disponible", guardId: null },
+    4: { status: "Disponible", guardId: null }
+  };
+  for (const g of (guards || [])) {
+    if (g && g.status === "En Examen" && g.pcAssigned) {
+      const pc = String(g.pcAssigned);
+      if (comps[pc]) comps[pc] = { status: "Ocupado", guardId: g.id };
+    }
+  }
+  return comps;
+}
+
+// Rango del estado en el ciclo del examen (mayor = más avanzado).
+function guardStatusRank(s) {
+  if (s === "Finalizado") return 3;
+  if (s === "En Examen") return 2;
+  return 1; // En Espera u otros
+}
+
+// Entre dos copias del MISMO guardia decide cuál prevalece:
+//   1) la de updatedAt mayor;
+//   2) si empatan o faltan, la de estado más avanzado.
+// Así un examen ya FINALIZADO nunca es revivido por una copia vieja que aún
+// lo tenía "En Examen" (el bug del guardia fantasma en el PC).
+function pickNewerGuard(a, b) {
+  const ta = Number(a.updatedAt) || 0;
+  const tb = Number(b.updatedAt) || 0;
+  if (ta !== tb) return ta > tb ? a : b;
+  return guardStatusRank(a.status) >= guardStatusRank(b.status) ? a : b;
+}
+
+// Fusiona dos listas de guardias por id (gana pickNewerGuard) y descarta los
+// que estén en la lista combinada de borrados (tombstones locales + remotos).
+// Devuelve { guards, deleted }.
+function mergeGuardLists(listA, listB, extraDeleted) {
+  const byId = new Map();
+  for (const g of (listA || [])) if (g && g.id) byId.set(g.id, g);
+  for (const g of (listB || [])) {
+    if (!g || !g.id) continue;
+    const prev = byId.get(g.id);
+    byId.set(g.id, prev ? pickNewerGuard(prev, g) : g);
+  }
+  const deletedSet = new Set([...getLocalTombstones(), ...(extraDeleted || [])]);
+  for (const id of deletedSet) byId.delete(id);
+  return {
+    guards: Array.from(byId.values()).sort((a, b) =>
+      String(a.orderNum || 'zzz').localeCompare(String(b.orderNum || 'zzz'))),
+    deleted: [...deletedSet]
+  };
+}
+
 async function saveState() {
+  // computers SIEMPRE derivado de guards (nunca dato independiente)
+  state.computers = deriveComputers(state.guards);
   localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(state.guards));
   localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
   localStorage.setItem("os10_all_guards", JSON.stringify(state.allGuards || []));
@@ -317,57 +394,46 @@ async function saveState() {
   try {
     const sid = getSupabaseId(selectedDate);
 
-    // 1) Leer lo que hay AHORA en el servidor para no pisarlo con datos viejos
+    // 1) Leer el estado MÁS RECIENTE del servidor para FUSIONAR (no pisar).
     const { data: remote } = await supabaseClient
       .from('os10_sync')
       .select('state')
       .eq('id', sid)
       .maybeSingle();
 
-    const remoteGuards = (remote && remote.state && remote.state.guards) || [];
+    const remoteGuards  = (remote && remote.state && remote.state.guards)  || [];
+    const remoteDeleted = (remote && remote.state && remote.state.deleted) || [];
 
-    // 2) Merge por id de guardia: gana el que tenga updatedAt mayor.
-    //    Si no hay updatedAt, gana el local (asumimos que acabas de editar).
-    const byId = new Map();
-    for (const g of remoteGuards) byId.set(g.id, g);
-    for (const g of state.guards) {
-      const prev = byId.get(g.id);
-      if (!prev) { byId.set(g.id, g); continue; }
-      const tPrev = Date.parse(prev.updatedAt || '') || 0;
-      const tNew  = Date.parse(g.updatedAt || '')    || Date.now();
-      byId.set(g.id, tNew >= tPrev ? g : prev);
-    }
+    // 2) Fusión por guardia: gana updatedAt mayor / estado más avanzado.
+    //    Los borrados (locales + remotos) se descartan.
+    const merged = mergeGuardLists(remoteGuards, state.guards, remoteDeleted);
 
-    // 3) Respetar borrados explícitos (tombstones) de este dispositivo
-    const deleted = JSON.parse(localStorage.getItem(`os10_deleted_${selectedDate}`) || '[]');
-    for (const id of deleted) byId.delete(id);
+    // 3) Reflejar el resultado en memoria/local. computers derivado.
+    state.guards = merged.guards;
+    state.computers = deriveComputers(merged.guards);
+    localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(merged.guards));
+    localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
 
-    const mergedGuards = Array.from(byId.values())
-      .sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0));
-
-    // 4) Reflejar el resultado fusionado en memoria/local ANTES de subir
-    state.guards = mergedGuards;
-    localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(mergedGuards));
-
+    // 4) Subir estado fusionado. Se guarda la lista de borrados para que la
+    //    eliminación se propague a todos los dispositivos.
     const { error } = await supabaseClient
       .from('os10_sync')
-      .upsert({ id: sid, state: { guards: mergedGuards, computers: state.computers } });
+      .upsert({ id: sid, state: {
+        guards: merged.guards,
+        computers: state.computers,
+        deleted: merged.deleted
+      }});
     if (error) console.log("Error al guardar en Supabase:", error);
 
-    // 5) Lista consolidada (id = 99999999) — también con merge por id
+    // 5) Lista consolidada histórica (id = 99999999) — merge por id.
     const { data: remoteAll } = await supabaseClient
       .from('os10_sync')
       .select('state')
       .eq('id', 99999999)
       .maybeSingle();
     const remoteAllArr = (remoteAll && remoteAll.state && remoteAll.state.allGuards) || [];
-
-    const allById = new Map();
-    for (const g of remoteAllArr) allById.set(g.id, g);
-    for (const g of (state.allGuards || [])) {
-      allById.set(g.id, { ...(allById.get(g.id) || {}), ...g });
-    }
-    state.allGuards = Array.from(allById.values());
+    const allMerged = mergeGuardLists(remoteAllArr, state.allGuards || [], []);
+    state.allGuards = allMerged.guards;
     localStorage.setItem("os10_all_guards", JSON.stringify(state.allGuards));
 
     const { error: errorAll } = await supabaseClient
@@ -382,17 +448,29 @@ async function saveState() {
 // SINCRONIZACIÓN EN TIEMPO REAL DESDE SUPABASE
 function applyRemoteState(newState) {
   if (!newState) return;
-  const newGuardsJson = JSON.stringify(newState.guards || []);
-  const newComputersJson = JSON.stringify(newState.computers || state.computers);
-  const currentGuardsJson = JSON.stringify(state.guards);
-  const currentComputersJson = JSON.stringify(state.computers);
 
-  if (newGuardsJson === currentGuardsJson && newComputersJson === currentComputersJson) {
+  const incomingGuards  = newState.guards  || [];
+  const incomingDeleted = newState.deleted || [];
+
+  // Absorber tombstones remotos: una eliminación hecha en otro dispositivo
+  // también debe respetarse aquí (y recordarse localmente).
+  if (incomingDeleted.length) addLocalTombstones(incomingDeleted);
+
+  // Fusionar el estado remoto DENTRO del local (no reemplazar a ciegas).
+  // Así un cambio local recién hecho no se pierde, y un cambio remoto más
+  // nuevo sí entra. computers se deriva de los guardias fusionados.
+  const merged = mergeGuardLists(state.guards, incomingGuards, incomingDeleted);
+  const mergedComputers = deriveComputers(merged.guards);
+
+  const newGuardsJson = JSON.stringify(merged.guards);
+  const newComputersJson = JSON.stringify(mergedComputers);
+  if (newGuardsJson === JSON.stringify(state.guards) &&
+      newComputersJson === JSON.stringify(state.computers)) {
     return;
   }
 
-  state.guards = JSON.parse(newGuardsJson);
-  state.computers = JSON.parse(newComputersJson);
+  state.guards = merged.guards;
+  state.computers = mergedComputers;
   localStorage.setItem(`os10_guards_${selectedDate}`, newGuardsJson);
   localStorage.setItem(`os10_computers_${selectedDate}`, newComputersJson);
   renderAll();
@@ -806,7 +884,8 @@ if (registroForm) {
       time: timeStr,
       date: getLocalDateString(),
       status: "En Espera",
-      pcAssigned: null
+      pcAssigned: null,
+      updatedAt: Date.now()
     };
 
     state.guards.push(newGuard);
@@ -1519,6 +1598,11 @@ if (editGuardForm) {
       delete guard.timeAlertShown;
     }
 
+    guard.updatedAt = Date.now();
+
+    // computers derivado de guards (no tocar state.computers manualmente)
+    state.computers = deriveComputers(state.guards);
+
     upsertToAllGuards(guard);
     saveState();
     renderAll();
@@ -1779,12 +1863,12 @@ if (finishExamForm) {
     activeGuardForFinishing.examTime = new Date().toTimeString().split(' ')[0];
     activeGuardForFinishing.examEndTimeStr = activeGuardForFinishing.examTime;
     activeGuardForFinishing.grade = calculateChileanGrade(scoreFloat);
+    activeGuardForFinishing.updatedAt = Date.now();
 
-    // Liberar Computador
-    const config = state.computers[activePcForFinishing];
-    config.status = "Disponible";
-    config.guardId = null;
-    
+    // El PC se libera solo: al quedar el guardia "Finalizado", deriveComputers
+    // ya no lo cuenta como ocupado.
+    state.computers = deriveComputers(state.guards);
+
     upsertToAllGuards(activeGuardForFinishing);
     saveState();
     renderAll();
@@ -1852,32 +1936,52 @@ assignmentButtons.forEach(btn => {
   });
 });
 
-function assignGuardToPc(guardId, pcNum) {
+async function assignGuardToPc(guardId, pcNum) {
   const guard = state.guards.find(g => g.id === guardId);
-  const pc = state.computers[pcNum];
-  
-  if (!guard || !pc || pc.status === "Ocupado") return;
-  
-  // Update Guard
+  if (!guard) return;
+  pcNum = String(pcNum);
+
+  // Verificar contra el estado MÁS RECIENTE del servidor que el PC siga libre.
+  // Evita que dos controladores asignen el mismo computador al mismo tiempo.
+  if (supabaseClient) {
+    try {
+      const { data: remote } = await supabaseClient
+        .from('os10_sync').select('state')
+        .eq('id', getSupabaseId(selectedDate)).maybeSingle();
+      if (remote && remote.state) {
+        const remoteGuards = remote.state.guards || [];
+        const ocupadoPor = remoteGuards.find(g =>
+          g.status === "En Examen" && String(g.pcAssigned) === pcNum && g.id !== guardId);
+        if (ocupadoPor) {
+          alert(`El Computador ${pcNum} ya fue asignado a ${ocupadoPor.nombres} ${ocupadoPor.apellidos} desde otro dispositivo.\n\nElija otro computador.`);
+          applyRemoteState(remote.state); // refrescar con lo último
+          if (assignModal) assignModal.classList.add("hidden");
+          activeGuardForAssignment = null;
+          return;
+        }
+      }
+    } catch (_) { /* si la verificación falla, continuar con lo local */ }
+  }
+
+  // Actualizar guardia (el PC se deriva de esto)
   guard.status = "En Examen";
   guard.pcAssigned = pcNum;
   guard.examStartTime = Date.now();
   guard.examStartTimeStr = new Date().toTimeString().split(' ')[0];
   guard.timeAlertShown = false;
+  guard.updatedAt = Date.now();
 
-  // Update PC
-  pc.status = "Ocupado";
-  pc.guardId = guardId;
-  
+  state.computers = deriveComputers(state.guards);
+
   upsertToAllGuards(guard);
-  saveState();
+  await saveState();
   renderAll();
-  
-  // Close Modal
+
+  // Cerrar modal
   if (assignModal) assignModal.classList.add("hidden");
   activeGuardForAssignment = null;
-  
-  // Notify other tabs
+
+  // Notificar a otras pestañas
   localStorage.setItem("os10_sync_trigger", Date.now());
 }
 
