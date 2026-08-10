@@ -866,6 +866,29 @@ function renderAll() {
   checkMyTicketStatus();
 }
 
+// Estado previo del ticket del usuario (para detectar transiciones a "En Examen"
+// y navegar automáticamente al PC asignado sólo cuando ocurre el cambio).
+let lastMyGuardStatus = null;
+
+// Cambia a la pestaña "cola" y hace scroll al pc-card asignado.
+// Silencioso: si el DOM no tiene esas pestañas/cards (p.ej. admin.html), no hace nada.
+function navigateToAssignedPc(pcNum) {
+  try {
+    const colaBtn = document.querySelector('.tab-btn[data-tab="cola"]');
+    const colaSection = document.getElementById('tab-cola');
+    if (colaBtn && colaSection) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      colaBtn.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      colaSection.classList.add('active');
+    }
+    const pcCard = document.getElementById(`pc-${pcNum}`);
+    if (pcCard && typeof pcCard.scrollIntoView === 'function') {
+      setTimeout(() => pcCard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    }
+  } catch (_) {}
+}
+
 // CHECK REGISTERED TICKET STATUS AND SHOW ALERTS
 function checkMyTicketStatus() {
   const alertContainer = document.getElementById("my-ticket-alert");
@@ -874,6 +897,7 @@ function checkMyTicketStatus() {
   const myGuardId = localStorage.getItem("my_registered_guard_id");
   if (!myGuardId) {
     alertContainer.classList.add("hidden");
+    lastMyGuardStatus = null;
     return;
   }
 
@@ -884,8 +908,17 @@ function checkMyTicketStatus() {
     // If not found in active list (perhaps a new day or deleted), clear from local storage
     localStorage.removeItem("my_registered_guard_id");
     alertContainer.classList.add("hidden");
+    lastMyGuardStatus = null;
     return;
   }
+
+  // Transición En Espera → En Examen: llevar al usuario al PC asignado.
+  if (guard.status === "En Examen"
+      && lastMyGuardStatus !== "En Examen"
+      && guard.pcAssigned) {
+    navigateToAssignedPc(guard.pcAssigned);
+  }
+  lastMyGuardStatus = guard.status;
 
   // Calculate position if waiting
   if (guard.status === "En Espera") {
