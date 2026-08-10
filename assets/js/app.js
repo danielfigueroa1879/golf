@@ -1983,6 +1983,29 @@ async function assignGuardToPc(guardId, pcNum) {
 
   // Notificar a otras pestañas
   localStorage.setItem("os10_sync_trigger", Date.now());
+
+  // En celular: llevar la vista al Monitoreo de Computadores y hacer "rebotar"
+  // el computador recién asignado para que el controlador lo vea al instante.
+  highlightAssignedPc(pcNum);
+}
+
+// Desplaza la vista al PC asignado y le aplica una animación de rebote.
+// Solo en pantallas de celular (donde el monitoreo queda más abajo).
+function highlightAssignedPc(pcNum) {
+  try {
+    const monitorItem = document.getElementById(`admin-pc-monitor-${pcNum}`);
+    if (!monitorItem) return;
+    if (window.innerWidth >= 768) return; // solo celular
+
+    // Esperar un tick a que el render termine antes de desplazar.
+    setTimeout(() => {
+      monitorItem.scrollIntoView({ behavior: "smooth", block: "center" });
+      monitorItem.classList.remove("pc-just-assigned");
+      void monitorItem.offsetWidth; // reinicia la animación si se repite
+      monitorItem.classList.add("pc-just-assigned");
+      setTimeout(() => monitorItem.classList.remove("pc-just-assigned"), 1600);
+    }, 60);
+  } catch (_) {}
 }
 
 // HELPER TO GENERATE EXCEL WITH INLINE STYLED HEADERS
