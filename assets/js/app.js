@@ -1754,6 +1754,23 @@ function renderAdminPcs() {
 const EXAM_LIMIT_MINUTES = 30;
 const EXAM_WARN_MINUTES = 27;
 
+// IDs de guardias a los que YA se les mostró el aviso de 30 min.
+// Se guarda POR ID (no dentro del objeto guardia) para que NO se pierda con
+// cada sincronización; así el aviso se muestra UNA sola vez y no en bucle.
+let alertedTimeGuards = new Set();
+function loadAlertedGuards() {
+  try {
+    alertedTimeGuards = new Set(JSON.parse(localStorage.getItem(`os10_alerted_${selectedDate}`) || '[]'));
+  } catch (_) { alertedTimeGuards = new Set(); }
+}
+function markTimeAlertShown(id) {
+  alertedTimeGuards.add(id);
+  try {
+    localStorage.setItem(`os10_alerted_${selectedDate}`, JSON.stringify([...alertedTimeGuards]));
+  } catch (_) {}
+}
+loadAlertedGuards();
+
 function updatePcTimers() {
   const isToday = (selectedDate === getLocalDateString());
   for (let i = 1; i <= 4; i++) {
@@ -1784,12 +1801,14 @@ function updatePcTimers() {
     timerEl.classList.remove("timer-green", "timer-yellow", "timer-red");
     if (elapsedMin >= EXAM_LIMIT_MINUTES) {
       timerEl.classList.add("timer-red");
-      if (!guard.timeAlertShown) {
-        guard.timeAlertShown = true;
-        try { saveState(); } catch (_) {}
+      // El aviso se muestra UNA sola vez por guardia (marca persistente por id,
+      // no dentro del objeto guardia, para que no se repita al sincronizar).
+      if (!alertedTimeGuards.has(guard.id)) {
+        markTimeAlertShown(guard.id);
         const name = `${guard.nombres || ''} ${guard.apellidos || ''}`.trim();
+        const pc = i;
         setTimeout(() => {
-          alert(`⏰ TIEMPO CUMPLIDO\n\nEl guardia ${name} en Computador ${i} ha alcanzado los ${EXAM_LIMIT_MINUTES} minutos de examen.\n\nDebe finalizar el examen.`);
+          alert(`⏰ TIEMPO CUMPLIDO\n\nEl guardia ${name} en Computador ${pc} ha alcanzado los ${EXAM_LIMIT_MINUTES} minutos de examen.\n\nDebe finalizar el examen.`);
         }, 0);
       }
     } else if (elapsedMin >= EXAM_WARN_MINUTES) {
@@ -2017,8 +2036,13 @@ async function assignGuardToPc(guardId, pcNum) {
   guard.pcAssigned = pcNum;
   guard.examStartTime = Date.now();
   guard.examStartTimeStr = new Date().toTimeString().split(' ')[0];
-  guard.timeAlertShown = false;
   guard.updatedAt = Date.now();
+
+  // Nuevo ciclo de examen → permitir que el aviso de 30 min pueda mostrarse otra vez.
+  if (typeof alertedTimeGuards !== "undefined") {
+    alertedTimeGuards.delete(guardId);
+    try { localStorage.setItem(`os10_alerted_${selectedDate}`, JSON.stringify([...alertedTimeGuards])); } catch (_) {}
+  }
 
   state.computers = deriveComputers(state.guards);
 
