@@ -1800,17 +1800,8 @@ function updatePcTimers() {
     const elapsedMin = totalSec / 60;
     timerEl.classList.remove("timer-green", "timer-yellow", "timer-red");
     if (elapsedMin >= EXAM_LIMIT_MINUTES) {
+      // Solo se pone en ROJO. Sin aviso emergente (a pedido del usuario).
       timerEl.classList.add("timer-red");
-      // El aviso se muestra UNA sola vez por guardia (marca persistente por id,
-      // no dentro del objeto guardia, para que no se repita al sincronizar).
-      if (!alertedTimeGuards.has(guard.id)) {
-        markTimeAlertShown(guard.id);
-        const name = `${guard.nombres || ''} ${guard.apellidos || ''}`.trim();
-        const pc = i;
-        setTimeout(() => {
-          alert(`⏰ TIEMPO CUMPLIDO\n\nEl guardia ${name} en Computador ${pc} ha alcanzado los ${EXAM_LIMIT_MINUTES} minutos de examen.\n\nDebe finalizar el examen.`);
-        }, 0);
-      }
     } else if (elapsedMin >= EXAM_WARN_MINUTES) {
       timerEl.classList.add("timer-yellow");
     } else {
@@ -1963,19 +1954,25 @@ if (btnCancelFinish) {
 }
 
 // ASSIGNMENT MODAL FLOW
-function openAssignmentModal(guardId) {
+async function openAssignmentModal(guardId) {
+  // Traer el estado más reciente del servidor para que la disponibilidad
+  // mostrada sea real (mismo dato que usará la verificación al asignar).
+  if (supabaseClient) {
+    try { await pollRemoteState(); } catch (_) {}
+  }
+
   const guard = state.guards.find(g => g.id === guardId);
   if (!guard) return;
-  
+
   activeGuardForAssignment = guard;
   if (assignGuardName) assignGuardName.innerText = `${guard.nombres} ${guard.apellidos}`;
-  
+
   assignmentButtons.forEach(btn => {
     const pcNum = btn.getAttribute("data-pc");
     const config = state.computers[pcNum];
     const indicatorText = btn.querySelector(".pc-assign-state");
-    
-    if (config.status === "Ocupado") {
+
+    if (config && config.status === "Ocupado") {
       btn.classList.add("disabled");
       if (indicatorText) indicatorText.innerText = "Ocupado";
     } else {
@@ -1983,7 +1980,7 @@ function openAssignmentModal(guardId) {
       if (indicatorText) indicatorText.innerText = "Disponible";
     }
   });
-  
+
   if (assignModal) assignModal.classList.remove("hidden");
 }
 
@@ -2009,26 +2006,27 @@ async function assignGuardToPc(guardId, pcNum) {
   if (!guard) return;
   pcNum = String(pcNum);
 
-  // Verificar contra el estado MÁS RECIENTE del servidor que el PC siga libre.
-  // Evita que dos controladores asignen el mismo computador al mismo tiempo.
+  // Traer y FUSIONAR el estado más reciente del servidor antes de decidir,
+  // usando la MISMA lógica que ve la pantalla (fusión + tombstones + gracia).
+  // Así un registro fantasma del servidor ya NO bloquea la asignación.
   if (supabaseClient) {
     try {
       const { data: remote } = await supabaseClient
         .from('os10_sync').select('state')
         .eq('id', getSupabaseId(selectedDate)).maybeSingle();
-      if (remote && remote.state) {
-        const remoteGuards = remote.state.guards || [];
-        const ocupadoPor = remoteGuards.find(g =>
-          g.status === "En Examen" && String(g.pcAssigned) === pcNum && g.id !== guardId);
-        if (ocupadoPor) {
-          alert(`El Computador ${pcNum} ya fue asignado a ${ocupadoPor.nombres} ${ocupadoPor.apellidos} desde otro dispositivo.\n\nElija otro computador.`);
-          applyRemoteState(remote.state); // refrescar con lo último
-          if (assignModal) assignModal.classList.add("hidden");
-          activeGuardForAssignment = null;
-          return;
-        }
-      }
-    } catch (_) { /* si la verificación falla, continuar con lo local */ }
+      if (remote && remote.state) applyRemoteState(remote.state);
+    } catch (_) { /* si falla, seguimos con lo local */ }
+  }
+
+  // Verificar contra el estado YA FUSIONADO/derivado (idéntico al que se muestra).
+  const pcConfig = state.computers[pcNum];
+  if (pcConfig && pcConfig.status === "Ocupado" && pcConfig.guardId !== guardId) {
+    const ocup = state.guards.find(g => g.id === pcConfig.guardId);
+    const quien = ocup ? `${ocup.nombres} ${ocup.apellidos}` : "otro guardia";
+    alert(`El Computador ${pcNum} está ocupado por ${quien}.\n\nElija otro computador.`);
+    renderAll();
+    openAssignmentModal(guardId); // re-abrir con la disponibilidad actualizada
+    return;
   }
 
   // Actualizar guardia (el PC se deriva de esto)
