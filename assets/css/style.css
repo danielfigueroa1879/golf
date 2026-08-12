@@ -2161,11 +2161,11 @@ body {
   margin-top: 0.6rem;
 }
 
-/* Pulso rojo sutil cuando la persona es siguiente/segundo en la fila */
+/* Pulso coral sutil cuando la persona es siguiente/segundo en la fila */
 #my-ticket-alert.receipt-pulse .gold-ticket {
-  animation: receipt-red-pulse 1.4s infinite ease-in-out;
+  animation: receipt-coral-pulse 1.5s infinite ease-in-out;
 }
-@keyframes receipt-red-pulse {
-  0%, 100% { box-shadow: 0 12px 28px rgba(0,0,0,0.15), 0 0 0 rgba(220,38,38,0); }
-  50%      { box-shadow: 0 12px 28px rgba(0,0,0,0.15), 0 0 22px rgba(220,38,38,0.7); }
+@keyframes receipt-coral-pulse {
+  0%, 100% { box-shadow: 0 12px 28px rgba(0,0,0,0.15), 0 0 0 rgba(255,107,92,0); }
+  50%      { box-shadow: 0 12px 28px rgba(0,0,0,0.15), 0 0 24px rgba(255,107,92,0.7); }
 }
