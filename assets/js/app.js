@@ -878,14 +878,17 @@ function setOverlayLoading() {
   const iconWrap = document.getElementById("overlay-icon-wrap");
   const card     = document.querySelector("#success-overlay .card");
 
-  if (card)     { card.classList.remove("card-error"); card.classList.add("card-success"); }
-  if (iconWrap) iconWrap.style.display = "none";   // sin check verde todavía
-  if (title)    { title.innerText = "Registrando…"; title.style.color = ""; }
+  if (card)     { card.classList.remove("card-error", "card-warning"); card.classList.add("card-success"); }
+  if (iconWrap) { iconWrap.style.display = "none"; iconWrap.classList.remove("icon-warn"); }  // sin check verde todavía
+  if (title)    { title.innerText = "Registrando…"; title.style.color = ""; title.style.fontWeight = ""; title.style.textTransform = ""; }
   if (subtitle) subtitle.innerText = "Estamos confirmando su ingreso.";
   if (ticket)   ticket.style.display = "none";     // ticket oculto mientras carga
   if (loader)   loader.style.display = "flex";     // mostrar spinner
   if (hint)     hint.style.display = "none";
 }
+
+// Marca SVG del check verde (para restaurarla tras un estado de advertencia).
+const OVERLAY_CHECK_SVG = '<svg class="success-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
 function setOverlaySuccess() {
   const title    = document.getElementById("overlay-title");
@@ -896,13 +899,42 @@ function setOverlaySuccess() {
   const iconWrap = document.getElementById("overlay-icon-wrap");
   const card     = document.querySelector("#success-overlay .card");
 
-  if (card)     { card.classList.remove("card-error"); card.classList.add("card-success"); }
+  if (card)     { card.classList.remove("card-error", "card-warning"); card.classList.add("card-success"); }
   if (loader)   loader.style.display = "none";      // ocultar spinner
-  if (iconWrap) iconWrap.style.display = "";
-  if (title)    { title.innerText = "¡Ingreso Exitoso!"; title.style.color = ""; }
+  if (iconWrap) { iconWrap.style.display = ""; iconWrap.classList.remove("icon-warn"); iconWrap.innerHTML = OVERLAY_CHECK_SVG; }
+  if (title)    { title.innerText = "¡Ingreso Exitoso!"; title.style.color = ""; title.style.fontWeight = ""; title.style.textTransform = ""; }
   if (subtitle) subtitle.innerText = "Ha sido registrado en la base de datos de llegada.";
   if (ticket)   ticket.style.display = "";
   if (hint)     hint.style.display = "";
+}
+
+// ADVERTENCIA: el RUT ya estaba registrado hoy. Ícono ⚠️, título en mayúsculas
+// y negrita, PERO igual muestra el ticket con el número que ya tiene.
+function setOverlayAlreadyRegistered() {
+  const title    = document.getElementById("overlay-title");
+  const subtitle = document.getElementById("overlay-subtitle");
+  const ticket   = document.getElementById("overlay-ticket");
+  const loader   = document.getElementById("overlay-loader");
+  const hint     = document.getElementById("overlay-hint");
+  const iconWrap = document.getElementById("overlay-icon-wrap");
+  const card     = document.querySelector("#success-overlay .card");
+
+  if (card)     { card.classList.remove("card-success", "card-error"); card.classList.add("card-warning"); }
+  if (loader)   loader.style.display = "none";
+  if (iconWrap) {
+    iconWrap.style.display = "";
+    iconWrap.classList.add("icon-warn");
+    iconWrap.innerHTML = '<span style="font-size:2.6rem;line-height:1;">⚠️</span>';
+  }
+  if (title) {
+    title.innerText = "USTED YA ESTABA REGISTRADO — NO PUEDE VOLVER A INGRESAR";
+    title.style.color = "#B45309";
+    title.style.fontWeight = "800";
+    title.style.textTransform = "uppercase";
+  }
+  if (subtitle) subtitle.innerText = "Este es el número de fila que ya tiene asignado:";
+  if (ticket)   ticket.style.display = "";   // muestra su ticket y número
+  if (hint)     hint.style.display = "none";
 }
 
 function setOverlayError(message) {
@@ -1029,13 +1061,11 @@ if (registroForm) {
     }
 
     if (existente) {
-      // Ya está en el sistema → mostrar SU ticket, sin pedir número nuevo.
+      // Ya está en el sistema → ADVERTENCIA, sin pedir número nuevo.
       if (ticketNumber) ticketNumber.innerText = `#${existente.orderNum || '—'}`;
       if (ticketName)   ticketName.innerText = `${existente.nombres} ${existente.apellidos}`;
       if (ticketTime)   ticketTime.innerText = existente.time ? `Ingreso: ${existente.time}` : '';
-      setOverlaySuccess();
-      const subt = document.getElementById("overlay-subtitle");
-      if (subt) subt.innerText = "Usted ya estaba registrado. Este es su número de fila.";
+      setOverlayAlreadyRegistered();
       localStorage.setItem("my_registered_guard_id", existente.id);
       if (submitBtn) submitBtn.disabled = false;
       if (closeBtn) { closeBtn.disabled = false; closeBtn.style.opacity = ""; closeBtn.style.cursor = ""; }
