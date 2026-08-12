@@ -1102,7 +1102,12 @@ if (closeSuccessBtn) {
         if (successOverlay) successOverlay.classList.add("hidden");
         ticket.classList.remove("ticket-fly-up");  // limpiar para el próximo registro
         checkMyTicketStatus();                      // pintar el ticket que aterriza arriba
-      }, 550);  // igual a la duración de la animación fly-up
+        // Subir la pantalla automáticamente hasta el ticket-comprobante.
+        const alertEl = document.getElementById("my-ticket-alert");
+        if (alertEl) {
+          alertEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 1100);  // igual a la duración de la animación fly-up
     } else {
       if (successOverlay) successOverlay.classList.add("hidden");
     }
@@ -1202,20 +1207,28 @@ function checkMyTicketStatus() {
         </div>
       `;
     } else {
-      // Ticket verde que "aterriza" arriba del container, con el número.
+      // Ticket-comprobante IDÉNTICO al original (gold-ticket con orillas tejidas)
+      // que aterriza arriba del container, con el número confirmado.
       const landClass = window._ticketShouldLand ? " ticket-land" : "";
-      alertContainer.className = "ticket-alert-card alert-ticket alert-waiting" + landClass;
+      alertContainer.className = "ticket-receipt" + landClass;
       alertContainer.innerHTML = `
-        <div class="ticket-alert-content">
-          <div class="ticket-alert-title">
-            <span>🎫</span> Su Ticket está en Espera
+        <div class="ticket gold-ticket">
+          <div class="gold-ticket-shine"></div>
+          <div style="position: absolute; right: -10px; bottom: -10px; opacity: 0.08; pointer-events: none; width: 100px; height: 100px; background: url('assets/images/logo-os10.webp') no-repeat center center; background-size: contain;"></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255, 255, 255, 0.2); padding-bottom: 0.4rem; margin-bottom: 0.5rem; position: relative; z-index: 2;">
+            <img src="assets/images/logo-os10.webp" alt="Logo OS10" style="height: 30px; width: auto; object-fit: contain; background-color: #ffffff; border: 1.5px solid #ffffff; border-radius: 4px; padding: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">
+            <span style="font-size: 0.7rem; font-weight: 700; color: #ffffff; background-color: #146314; padding: 3px 8px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.08em; box-shadow: 0 2px 4px rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.2);">Examen O.S.10</span>
           </div>
-          <div class="ticket-alert-desc">
-            Hay <strong>${myIndex}</strong> personas por delante de usted. Espere en la sala hasta ser llamado.
+          <div class="ticket-number" style="position: relative; z-index: 2; margin: 0.15rem 0; font-size: 2.1rem; line-height: 1;">#${guard.orderNum || '…'}</div>
+          <div class="ticket-details" style="position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed rgba(255, 255, 255, 0.2); padding-top: 0.4rem; margin-top: 0.4rem;">
+            <span class="ticket-name" style="font-weight: 600; font-size: 0.9rem;">${toUpperText(guard.nombres)} ${toUpperText(guard.apellidos)}</span>
+            <span class="ticket-time" style="font-size: 0.75rem; opacity: 0.85;">Ingreso: ${guard.time || ''}</span>
           </div>
         </div>
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
-          <div class="ticket-alert-number">#${guard.orderNum || '…'}</div>
+        <div style="text-align:center; font-size:0.82rem; color:#146314; font-weight:600; margin-top:0.5rem;">
+          Hay ${myIndex} persona(s) por delante. Espere en la sala hasta ser llamado.
+        </div>
+        <div class="receipt-actions">
           <button class="btn-clear-alert" onclick="clearMyTicketAlert()">Salir de Fila</button>
         </div>
       `;
