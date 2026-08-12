@@ -834,6 +834,40 @@ async function requestNextTicketNumber() {
   return typeof data === 'number' ? data : parseInt(data, 10);
 }
 
+// OVERLAY: alterna entre modo ÉXITO (verde, con ticket) y modo ERROR (rojo,
+// sin ticket). Evita que se muestre "Ingreso Exitoso" cuando la escritura falló.
+function setOverlaySuccess() {
+  const title    = document.getElementById("overlay-title");
+  const subtitle = document.getElementById("overlay-subtitle");
+  const ticket   = document.getElementById("overlay-ticket");
+  const hint     = document.getElementById("overlay-hint");
+  const iconWrap = document.getElementById("overlay-icon-wrap");
+  const card     = document.querySelector("#success-overlay .card");
+
+  if (card)     { card.classList.remove("card-error"); card.classList.add("card-success"); }
+  if (iconWrap) iconWrap.style.display = "";
+  if (title)    { title.innerText = "¡Ingreso Exitoso!"; title.style.color = ""; }
+  if (subtitle) subtitle.innerText = "Ha sido registrado en la base de datos de llegada.";
+  if (ticket)   ticket.style.display = "";
+  if (hint)     hint.style.display = "";
+}
+
+function setOverlayError(message) {
+  const title    = document.getElementById("overlay-title");
+  const subtitle = document.getElementById("overlay-subtitle");
+  const ticket   = document.getElementById("overlay-ticket");
+  const hint     = document.getElementById("overlay-hint");
+  const iconWrap = document.getElementById("overlay-icon-wrap");
+  const card     = document.querySelector("#success-overlay .card");
+
+  if (card)     { card.classList.remove("card-success"); card.classList.add("card-error"); }
+  if (iconWrap) iconWrap.style.display = "none";           // ocultar el check verde
+  if (title)    { title.innerText = "Registro NO completado"; title.style.color = "#b91c1c"; }
+  if (subtitle) subtitle.innerText = message || "No se pudo guardar su registro. Verifique su señal e intente nuevamente.";
+  if (ticket)   ticket.style.display = "none";             // NO mostrar el ticket
+  if (hint)     hint.style.display = "none";
+}
+
 // FORM SUBMISSION (index.html)
 if (registroForm) {
   registroForm.addEventListener("submit", async (e) => {
@@ -902,6 +936,7 @@ if (registroForm) {
 
     // Mostrar overlay en modo "Solicitando…" mientras el servidor entrega el número
     if (successOverlay) {
+      setOverlaySuccess();  // base neutral; si algo falla se cambia a error abajo
       if (ticketNumber) ticketNumber.innerText = "…";
       if (ticketName) ticketName.innerText = `${toUpperText(nombresVal)} ${toUpperText(apellidosVal)}`;
       if (ticketTime) ticketTime.innerText = "Guardando registro… no cierre esta ventana.";
@@ -922,8 +957,7 @@ if (registroForm) {
       ticketNum = await requestNextTicketNumber();
     } catch (err) {
       // La RPC falló → NO se crea el guardia ni se entrega ticket
-      if (ticketNumber) ticketNumber.innerText = "—";
-      if (ticketTime) ticketTime.innerText = "No se pudo obtener el número de ticket. Reintente o consulte al administrador.";
+      setOverlayError("No se pudo obtener el número de ticket. Verifique su señal e intente nuevamente.");
       if (submitBtn) submitBtn.disabled = false;
       if (closeBtn) {
         closeBtn.disabled = false;
@@ -981,8 +1015,7 @@ if (registroForm) {
       localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(state.guards));
       localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
 
-      if (ticketNumber) ticketNumber.innerText = "—";
-      if (ticketTime) ticketTime.innerText = "Sin conexión estable. Su registro NO se guardó. Verifique su señal y presione Registrar nuevamente.";
+      setOverlayError("Sin conexión estable. Su registro NO se guardó. Verifique su señal y presione Registrar nuevamente.");
       if (submitBtn) submitBtn.disabled = false;
       if (closeBtn) {
         closeBtn.disabled = false;
@@ -1020,6 +1053,7 @@ if (registroForm) {
 
     renderAll();
 
+    setOverlaySuccess();  // escritura confirmada: overlay verde con ticket
     if (ticketNumber) ticketNumber.innerText = `#${formattedOrder}`;
     if (ticketTime) ticketTime.innerText = `Ingreso: ${timeStr}`;
     if (submitBtn) submitBtn.disabled = false;
