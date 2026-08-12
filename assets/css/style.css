@@ -513,6 +513,7 @@ body {
   color: var(--accent-color);
   margin-bottom: 0.25rem;
   line-height: 1;
+  text-align: center;
 }
 
 .ticket-details {
