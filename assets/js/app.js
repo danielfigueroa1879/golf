@@ -1189,18 +1189,26 @@ function checkMyTicketStatus() {
 
     alertContainer.classList.remove("hidden");
 
-    // Mensaje central y color del número según la posición en la fila.
+    // Mensaje central y estilo según la posición en la fila.
     let centerMsg, numberColorStyle, pulseClass = "";
-    if (myIndex === 0) {
-      centerMsg = `<strong style="color:#dc2626;font-size:0.95rem;">🔴 ¡SIGUIENTE EN LA FILA!</strong><br>Está a punto de ser llamado al examen. Prepárese y acérquese a la zona de computadores.`;
-      numberColorStyle = "color:#ff2d2d !important; text-shadow:0 0 10px rgba(255,45,45,0.5);";
-      pulseClass = " receipt-pulse";
-    } else if (myIndex === 1) {
-      centerMsg = `<strong style="color:#dc2626;font-size:0.95rem;">🔴 ¡SEGUNDO EN LA FILA!</strong><br>Está a punto de ser llamado al examen. Prepárese y acérquese a la zona de computadores.`;
-      numberColorStyle = "color:#ff2d2d !important; text-shadow:0 0 10px rgba(255,45,45,0.5);";
+    const spdNotice = `<div style="font-size:0.72rem;color:#334155;font-weight:500;margin-top:1.1rem;line-height:1.35;border-top:1px dashed #cbd5e1;padding-top:0.75rem;text-align:center;">Recuerde que después de rendir el examen le llegará un correo con su certificado de examen por parte de la Subsecretaría de Prevención del Delito (SPD).<br><a href="https://os10coquimbo.netlify.app" target="_blank" rel="noopener" style="display:inline-block;margin-top:0.6rem;background:#ffffff;color:#146314;font-weight:800;font-size:0.78rem;padding:7px 18px;border-radius:22px;border:1.5px solid #146314;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,0.12);">O.S.10 Coquimbo</a></div>`;
+
+    if (myIndex === 0 || myIndex === 1) {
+      const posText = myIndex === 0 ? "SIGUIENTE EN LA FILA" : "SEGUNDO EN LA FILA";
+      centerMsg = `
+        <div style="text-align:center;margin-top:0.6rem;">
+          <span style="display:inline-block;background:#ff6b5c;color:#fff;font-weight:800;font-size:0.8rem;padding:5px 14px;border-radius:20px;letter-spacing:0.04em;box-shadow:0 2px 6px rgba(0,0,0,0.2);">🔔 ${posText}</span>
+          <div style="font-size:0.8rem;color:#146314;font-weight:600;margin-top:0.45rem;line-height:1.35;">Está a punto de ser llamado al examen. Por favor, prepárese.</div>
+        </div>
+        ${spdNotice}`;
+      numberColorStyle = "color:#FFDF00 !important; text-shadow:0 0 10px rgba(255,223,0,0.6);";
       pulseClass = " receipt-pulse";
     } else {
-      centerMsg = `Hay <strong>${myIndex}</strong> persona(s) por delante. Espere en la sala hasta ser llamado.`;
+      centerMsg = `
+        <div style="text-align:center;font-size:0.82rem;color:#146314;font-weight:600;margin-top:0.5rem;line-height:1.35;">
+          Hay <strong>${myIndex}</strong> persona(s) por delante. Espere en la sala hasta ser llamado.
+        </div>
+        ${spdNotice}`;
       numberColorStyle = "";  // dorado por defecto
     }
 
@@ -1220,12 +1228,7 @@ function checkMyTicketStatus() {
           <span class="ticket-time" style="font-size: 0.75rem; opacity: 0.85;">Ingreso: ${guard.time || ''}</span>
         </div>
       </div>
-      <div style="text-align:center; font-size:0.82rem; color:#146314; font-weight:600; margin-top:0.5rem; line-height:1.35;">
-        ${centerMsg}
-      </div>
-      <div class="receipt-actions">
-        <button class="btn-clear-alert" onclick="clearMyTicketAlert()">Salir de Fila</button>
-      </div>
+      ${centerMsg}
     `;
     // Consumir el flag para que no vuelva a animar en cada refresco.
     window._ticketShouldLand = false;
