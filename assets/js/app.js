@@ -389,7 +389,8 @@ async function saveState() {
   localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
   localStorage.setItem("os10_all_guards", JSON.stringify(state.allGuards || []));
 
-  if (!supabaseClient) return;
+  // Sin Supabase: guardó local pero NO en el servidor → escritura NO confirmada.
+  if (!supabaseClient) return false;
 
   try {
     const sid = getSupabaseId(selectedDate);
@@ -423,7 +424,12 @@ async function saveState() {
         computers: state.computers,
         deleted: merged.deleted
       }});
-    if (error) console.log("Error al guardar en Supabase:", error);
+    // Si el upsert principal falla, la escritura NO quedó confirmada en el
+    // servidor. Lanzamos para que el llamador lo sepa (no entregar ticket).
+    if (error) {
+      console.log("Error al guardar en Supabase:", error);
+      throw error;
+    }
 
     // 5) Lista consolidada histórica (id = 99999999) — merge por id.
     const { data: remoteAll } = await supabaseClient
@@ -439,9 +445,16 @@ async function saveState() {
     const { error: errorAll } = await supabaseClient
       .from('os10_sync')
       .upsert({ id: 99999999, state: { allGuards: state.allGuards } });
+    // La lista consolidada es secundaria: si falla NO invalida el ticket,
+    // porque el guardia del día ya se confirmó en el upsert principal (paso 4).
     if (errorAll) console.log("Error al guardar lista consolidada en Supabase:", errorAll);
+
+    // Escritura principal confirmada por el servidor.
+    return true;
   } catch (err) {
     console.log("Error al guardar en Supabase:", err);
+    // Escritura NO confirmada → el llamador no debe entregar ticket.
+    return false;
   }
 }
 
@@ -891,7 +904,7 @@ if (registroForm) {
     if (successOverlay) {
       if (ticketNumber) ticketNumber.innerText = "…";
       if (ticketName) ticketName.innerText = `${toUpperText(nombresVal)} ${toUpperText(apellidosVal)}`;
-      if (ticketTime) ticketTime.innerText = "Solicitando número de ticket al servidor…";
+      if (ticketTime) ticketTime.innerText = "Guardando registro… no cierre esta ventana.";
       if (closeBtn) {
         closeBtn.disabled = true;
         closeBtn.style.opacity = "0.5";
@@ -939,8 +952,49 @@ if (registroForm) {
 
     state.guards.push(newGuard);
     upsertToAllGuards(newGuard);
+
+    // ==============================================
+    // GUARDAR Y ESPERAR CONFIRMACIÓN REAL DEL SERVIDOR.
+    // El ticket SOLO se muestra si Supabase confirmó la escritura.
+    // Con internet malo, saveState() devuelve false → NO se entrega número.
+    //
+    // TIMEOUT 20s: si la escritura no confirma en 20 segundos, cortamos y la
+    // tratamos como fallida. Esto es MENOR que la reserva de 60s de la RPC
+    // next_ticket_number, así nunca chocamos con la expiración del número.
+    // ==============================================
+    const SAVE_TIMEOUT_MS = 20000;
+    let savedOk;
+    try {
+      savedOk = await Promise.race([
+        saveState(),
+        new Promise((resolve) => setTimeout(() => resolve(false), SAVE_TIMEOUT_MS))
+      ]);
+    } catch (err) {
+      console.log("Error inesperado al guardar:", err);
+      savedOk = false;
+    }
+
+    if (!savedOk) {
+      // Deshacer el registro local: no quedó escrito en el servidor.
+      state.guards = state.guards.filter(g => g.id !== newGuard.id);
+      state.computers = deriveComputers(state.guards);
+      localStorage.setItem(`os10_guards_${selectedDate}`, JSON.stringify(state.guards));
+      localStorage.setItem(`os10_computers_${selectedDate}`, JSON.stringify(state.computers));
+
+      if (ticketNumber) ticketNumber.innerText = "—";
+      if (ticketTime) ticketTime.innerText = "Sin conexión estable. Su registro NO se guardó. Verifique su señal y presione Registrar nuevamente.";
+      if (submitBtn) submitBtn.disabled = false;
+      if (closeBtn) {
+        closeBtn.disabled = false;
+        closeBtn.style.opacity = "";
+        closeBtn.style.cursor = "";
+      }
+      renderAll();
+      return;
+    }
+
+    // Escritura confirmada por el servidor: recién ahora es "mi" ticket.
     localStorage.setItem("my_registered_guard_id", newGuard.id);
-    await saveState();
 
     // Reset Form
     registroForm.reset();
