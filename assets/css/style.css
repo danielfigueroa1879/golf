@@ -451,9 +451,13 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* OVERLAY: estado de ADVERTENCIA (RUT ya registrado) */
-.card.card-warning {
+/* OVERLAY: estado de ADVERTENCIA (RUT ya registrado) — mismo layout centrado */
+.card-warning {
+  max-width: 440px;
+  width: 100%;
   border-top: 6px solid var(--warning);
+  text-align: center;
+  padding: 2.5rem 2rem;
 }
 .success-icon-wrap.icon-warn {
   background-color: rgba(245, 158, 11, 0.15) !important;
@@ -462,6 +466,37 @@ body {
 }
 .card-warning #overlay-title {
   line-height: 1.25;
+}
+
+/* BOTÓN "Entendido" del overlay — más visible y centrado */
+#close-success-btn {
+  display: inline-flex;
+  margin: 1.4rem auto 0;
+  min-width: 180px;
+  padding: 0.85rem 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  border: 1px solid var(--primary-color);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(20, 99, 20, 0.28);
+}
+#close-success-btn:hover {
+  background-color: var(--primary-light);
+  border-color: var(--primary-light);
+  transform: translateY(-1px);
+}
+/* En el aviso de "ya registrado", el botón va en tono ámbar para coherencia */
+.card-warning #close-success-btn {
+  background-color: var(--warning);
+  border-color: var(--warning);
+  color: #1E293B;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.30);
+}
+.card-warning #close-success-btn:hover {
+  background-color: #D97706;
+  border-color: #D97706;
 }
 
 .success-icon-wrap {
