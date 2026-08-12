@@ -2116,40 +2116,44 @@ body {
 /* ============================================
    TICKET QUE "VUELA" — sale del overlay y aterriza en la alerta
    ============================================ */
-/* El ticket del overlay se desvanece subiendo al cerrar */
+/* El ticket del overlay se desvanece subiendo al cerrar (más largo y visible) */
 .ticket-fly-up {
-  animation: ticket-fly-up 0.55s ease-in forwards;
+  animation: ticket-fly-up 1.1s ease-in forwards;
 }
 @keyframes ticket-fly-up {
-  0%   { transform: translateY(0) scale(1);      opacity: 1; }
-  100% { transform: translateY(-90px) scale(0.82); opacity: 0; }
+  0%   { transform: translateY(0) scale(1);        opacity: 1; }
+  30%  { transform: translateY(-20px) scale(1.03); opacity: 1; }
+  100% { transform: translateY(-180px) scale(0.7); opacity: 0; }
 }
 
-/* El ticket de la alerta aterriza desde arriba */
+/* El ticket de la alerta aterriza desde arriba (más largo, con rebote) */
 .ticket-land {
-  animation: ticket-land 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ticket-land 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 @keyframes ticket-land {
-  0%   { transform: translateY(-70px) scale(0.9); opacity: 0; }
-  60%  { transform: translateY(6px)  scale(1.02); opacity: 1; }
-  100% { transform: translateY(0)    scale(1);    opacity: 1; }
+  0%   { transform: translateY(-120px) scale(0.85); opacity: 0; }
+  55%  { transform: translateY(10px)   scale(1.03); opacity: 1; }
+  75%  { transform: translateY(-4px)   scale(0.99); }
+  100% { transform: translateY(0)      scale(1);    opacity: 1; }
 }
 
-/* Tarjeta de alerta convertida en "ticket" verde con número grande */
-.ticket-alert-card.alert-ticket {
-  background: linear-gradient(135deg, #146314, #1b7a1b);
-  border: 2px solid #d4af37;
-  color: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 8px 20px rgba(20, 99, 20, 0.28);
+/* Contenedor del ticket-comprobante que aterriza arriba (usa el gold-ticket real) */
+#my-ticket-alert.ticket-receipt {
+  display: block;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
   margin-top: 0.75rem;
+  animation: none;
 }
-.ticket-alert-card.alert-ticket .ticket-alert-title,
-.ticket-alert-card.alert-ticket .ticket-alert-desc {
-  color: #ffffff;
+#my-ticket-alert.ticket-receipt .gold-ticket {
+  margin: 0 auto !important;
+  max-width: 440px;
 }
-.ticket-alert-card.alert-ticket .ticket-alert-number {
-  color: #ffffff;
-  font-size: 2rem;
-  font-weight: 800;
+/* Botón salir de fila debajo del ticket-comprobante */
+.receipt-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.6rem;
 }
