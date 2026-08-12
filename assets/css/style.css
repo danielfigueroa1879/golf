@@ -415,6 +415,15 @@ body {
   padding: 2.5rem 2rem;
 }
 
+/* Modo ERROR del overlay: mismo tamaño, borde superior rojo */
+.card-error {
+  max-width: 440px;
+  width: 100%;
+  border-top: 5px solid #dc2626;
+  text-align: center;
+  padding: 2.5rem 2rem;
+}
+
 .success-icon-wrap {
   width: 64px;
   height: 64px;
