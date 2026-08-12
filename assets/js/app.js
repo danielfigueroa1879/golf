@@ -376,10 +376,43 @@ function mergeGuardLists(listA, listB, extraDeleted) {
   const deletedSet = new Set([...getLocalTombstones(), ...(extraDeleted || [])]);
   for (const id of deletedSet) byId.delete(id);
   return {
-    guards: Array.from(byId.values()).sort((a, b) =>
-      String(a.orderNum || 'zzz').localeCompare(String(b.orderNum || 'zzz'))),
+    guards: dedupeByRut(Array.from(byId.values())),
     deleted: [...deletedSet]
   };
+}
+
+// Entre dos registros del MISMO RUT (duplicado) decide cuál conservar, de forma
+// DETERMINISTA para que todos los dispositivos colapsen al mismo:
+//   1) el de estado más avanzado (Finalizado > En Examen > En Espera);
+//   2) si empatan, el del número de ticket MENOR (el primero que sacó);
+//   3) desempate final por id (estable).
+function dedupePick(a, b) {
+  const ra = guardStatusRank(a.status), rb = guardStatusRank(b.status);
+  if (ra !== rb) return ra > rb ? a : b;
+  const na = parseInt(a.orderNum, 10); const nb = parseInt(b.orderNum, 10);
+  const oa = isNaN(na) ? Infinity : na;
+  const ob = isNaN(nb) ? Infinity : nb;
+  if (oa !== ob) return oa < ob ? a : b;
+  return String(a.id) <= String(b.id) ? a : b;
+}
+
+// Colapsa duplicados del MISMO RUT en la MISMA fecha a UN solo registro.
+// La clave incluye la fecha para que una persona que rinde en días distintos
+// NO se colapse (importante para la base consolidada histórica).
+// Red de seguridad contra el doble-registro por reintento con mala señal.
+function dedupeByRut(guards) {
+  const byKey = new Map();
+  const sinRut = [];
+  for (const g of (guards || [])) {
+    if (!g) continue;
+    const rut = cleanRut(g.rut || "");
+    if (!rut) { sinRut.push(g); continue; }
+    const key = `${rut}|${getGuardDate(g) || ''}`;
+    const prev = byKey.get(key);
+    byKey.set(key, prev ? dedupePick(prev, g) : g);
+  }
+  return [...byKey.values(), ...sinRut].sort((a, b) =>
+    String(a.orderNum || 'zzz').localeCompare(String(b.orderNum || 'zzz')));
 }
 
 async function saveState() {
@@ -504,18 +537,18 @@ function applyRemoteState(newState) {
     result.push(remote);
   }
 
-  result.sort((a, b) =>
-    String(a.orderNum || 'zzz').localeCompare(String(b.orderNum || 'zzz')));
+  // 3) Colapsar duplicados por RUT (red de seguridad contra doble-registro).
+  const deduped = dedupeByRut(result);
 
-  const mergedComputers = deriveComputers(result);
-  const newGuardsJson = JSON.stringify(result);
+  const mergedComputers = deriveComputers(deduped);
+  const newGuardsJson = JSON.stringify(deduped);
   const newComputersJson = JSON.stringify(mergedComputers);
   if (newGuardsJson === JSON.stringify(state.guards) &&
       newComputersJson === JSON.stringify(state.computers)) {
     return;
   }
 
-  state.guards = result;
+  state.guards = deduped;
   state.computers = mergedComputers;
   localStorage.setItem(`os10_guards_${selectedDate}`, newGuardsJson);
   localStorage.setItem(`os10_computers_${selectedDate}`, newComputersJson);
@@ -970,6 +1003,45 @@ if (registroForm) {
       successOverlay.classList.remove("hidden");
     }
     if (submitBtn) submitBtn.disabled = true;
+
+    // ==============================================
+    // ANTI-DUPLICADO: si este RUT YA está registrado HOY, NO pedir otro número.
+    // Se muestra el ticket que ya tiene. Cubre el caso de reintento tras un
+    // error de señal donde la escritura anterior sí llegó al servidor tarde.
+    // Se busca en memoria local Y en el servidor (estado más reciente).
+    // ==============================================
+    const rutKeyNew = cleanRut(rutVal);
+    let existente = (state.guards || []).find(
+      g => cleanRut(g.rut) === rutKeyNew && getGuardDate(g) === selectedDate
+    );
+    if (!existente && supabaseClient) {
+      try {
+        const { data: dupData } = await supabaseClient
+          .from('os10_sync').select('state')
+          .eq('id', getSupabaseId(selectedDate)).maybeSingle();
+        if (dupData && dupData.state) {
+          const remoteGuards = dupData.state.guards || [];
+          const tomb = new Set([...getLocalTombstones(), ...((dupData.state.deleted) || [])]);
+          existente = remoteGuards.find(g => cleanRut(g.rut) === rutKeyNew && !tomb.has(g.id));
+          if (existente) applyRemoteState(dupData.state); // sincronizar lo último
+        }
+      } catch (_) { /* si falla la verificación, se sigue el flujo normal */ }
+    }
+
+    if (existente) {
+      // Ya está en el sistema → mostrar SU ticket, sin pedir número nuevo.
+      if (ticketNumber) ticketNumber.innerText = `#${existente.orderNum || '—'}`;
+      if (ticketName)   ticketName.innerText = `${existente.nombres} ${existente.apellidos}`;
+      if (ticketTime)   ticketTime.innerText = existente.time ? `Ingreso: ${existente.time}` : '';
+      setOverlaySuccess();
+      const subt = document.getElementById("overlay-subtitle");
+      if (subt) subt.innerText = "Usted ya estaba registrado. Este es su número de fila.";
+      localStorage.setItem("my_registered_guard_id", existente.id);
+      if (submitBtn) submitBtn.disabled = false;
+      if (closeBtn) { closeBtn.disabled = false; closeBtn.style.opacity = ""; closeBtn.style.cursor = ""; }
+      renderAll();
+      return;
+    }
 
     // ==============================================
     // NÚMERO ATÓMICO desde PostgreSQL (imposible duplicar)
