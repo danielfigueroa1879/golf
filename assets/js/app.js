@@ -834,17 +834,37 @@ async function requestNextTicketNumber() {
   return typeof data === 'number' ? data : parseInt(data, 10);
 }
 
-// OVERLAY: alterna entre modo ÉXITO (verde, con ticket) y modo ERROR (rojo,
-// sin ticket). Evita que se muestre "Ingreso Exitoso" cuando la escritura falló.
-function setOverlaySuccess() {
+// OVERLAY: tres estados → CARGANDO (spinner), ÉXITO (ticket), ERROR (rojo).
+// El ticket SOLO se ve en ÉXITO; mientras se confirma el número, spinner.
+function setOverlayLoading() {
   const title    = document.getElementById("overlay-title");
   const subtitle = document.getElementById("overlay-subtitle");
   const ticket   = document.getElementById("overlay-ticket");
+  const loader   = document.getElementById("overlay-loader");
   const hint     = document.getElementById("overlay-hint");
   const iconWrap = document.getElementById("overlay-icon-wrap");
   const card     = document.querySelector("#success-overlay .card");
 
   if (card)     { card.classList.remove("card-error"); card.classList.add("card-success"); }
+  if (iconWrap) iconWrap.style.display = "none";   // sin check verde todavía
+  if (title)    { title.innerText = "Registrando…"; title.style.color = ""; }
+  if (subtitle) subtitle.innerText = "Estamos confirmando su ingreso.";
+  if (ticket)   ticket.style.display = "none";     // ticket oculto mientras carga
+  if (loader)   loader.style.display = "flex";     // mostrar spinner
+  if (hint)     hint.style.display = "none";
+}
+
+function setOverlaySuccess() {
+  const title    = document.getElementById("overlay-title");
+  const subtitle = document.getElementById("overlay-subtitle");
+  const ticket   = document.getElementById("overlay-ticket");
+  const loader   = document.getElementById("overlay-loader");
+  const hint     = document.getElementById("overlay-hint");
+  const iconWrap = document.getElementById("overlay-icon-wrap");
+  const card     = document.querySelector("#success-overlay .card");
+
+  if (card)     { card.classList.remove("card-error"); card.classList.add("card-success"); }
+  if (loader)   loader.style.display = "none";      // ocultar spinner
   if (iconWrap) iconWrap.style.display = "";
   if (title)    { title.innerText = "¡Ingreso Exitoso!"; title.style.color = ""; }
   if (subtitle) subtitle.innerText = "Ha sido registrado en la base de datos de llegada.";
@@ -856,15 +876,17 @@ function setOverlayError(message) {
   const title    = document.getElementById("overlay-title");
   const subtitle = document.getElementById("overlay-subtitle");
   const ticket   = document.getElementById("overlay-ticket");
+  const loader   = document.getElementById("overlay-loader");
   const hint     = document.getElementById("overlay-hint");
   const iconWrap = document.getElementById("overlay-icon-wrap");
   const card     = document.querySelector("#success-overlay .card");
 
   if (card)     { card.classList.remove("card-success"); card.classList.add("card-error"); }
-  if (iconWrap) iconWrap.style.display = "none";           // ocultar el check verde
+  if (loader)   loader.style.display = "none";      // ocultar spinner
+  if (iconWrap) iconWrap.style.display = "none";    // ocultar el check verde
   if (title)    { title.innerText = "Registro NO completado"; title.style.color = "#b91c1c"; }
   if (subtitle) subtitle.innerText = message || "No se pudo guardar su registro. Verifique su señal e intente nuevamente.";
-  if (ticket)   ticket.style.display = "none";             // NO mostrar el ticket
+  if (ticket)   ticket.style.display = "none";      // NO mostrar el ticket
   if (hint)     hint.style.display = "none";
 }
 
@@ -934,9 +956,9 @@ if (registroForm) {
     const submitBtn = registroForm.querySelector('button[type="submit"]');
     const closeBtn = document.getElementById("close-success-btn");
 
-    // Mostrar overlay en modo "Solicitando…" mientras el servidor entrega el número
+    // Mostrar overlay con SPINNER mientras el servidor confirma el número
     if (successOverlay) {
-      setOverlaySuccess();  // base neutral; si algo falla se cambia a error abajo
+      setOverlayLoading();  // spinner girando, ticket oculto
       if (ticketNumber) ticketNumber.innerText = "…";
       if (ticketName) ticketName.innerText = `${toUpperText(nombresVal)} ${toUpperText(apellidosVal)}`;
       if (ticketTime) ticketTime.innerText = "Guardando registro… no cierre esta ventana.";
