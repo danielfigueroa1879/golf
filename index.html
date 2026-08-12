@@ -127,14 +127,14 @@
       <!-- SUCCESS OVERLAY MODAL -->
       <div id="success-overlay" class="overlay hidden">
         <div class="card card-success animate-pop">
-          <div class="success-icon-wrap">
+          <div class="success-icon-wrap" id="overlay-icon-wrap">
             <svg class="success-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           </div>
-          <h3>¡Ingreso Exitoso!</h3>
-          <p>Ha sido registrado en la base de datos de llegada.</p>
-          <div class="ticket gold-ticket">
+          <h3 id="overlay-title">¡Ingreso Exitoso!</h3>
+          <p id="overlay-subtitle">Ha sido registrado en la base de datos de llegada.</p>
+          <div class="ticket gold-ticket" id="overlay-ticket">
             <!-- Inner dashed border -->
             <div class="ticket-inner-border"></div>
             <!-- Shimmer effect -->
@@ -154,7 +154,7 @@
               <span class="ticket-time" id="ticket-time" style="font-size: 0.75rem; opacity: 0.85;">12:30:15</span>
             </div>
           </div>
-          <p class="ticket-hint">Por favor, espere en la sala. Será llamado a uno de los 4 computadores.</p>
+          <p class="ticket-hint" id="overlay-hint">Por favor, espere en la sala. Será llamado a uno de los 4 computadores.</p>
           <button id="close-success-btn" class="btn btn-secondary">Entendido</button>
         </div>
       </div>
