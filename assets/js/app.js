@@ -1090,7 +1090,22 @@ if (registroForm) {
 
 if (closeSuccessBtn) {
   closeSuccessBtn.addEventListener("click", () => {
-    if (successOverlay) successOverlay.classList.add("hidden");
+    const ticket = document.getElementById("overlay-ticket");
+    // Solo animar el vuelo si el ticket está visible (registro exitoso).
+    const ticketVisible = ticket && ticket.style.display !== "none";
+
+    if (ticketVisible) {
+      ticket.classList.add("ticket-fly-up");
+      // Marcar que la próxima alerta de la fila debe "aterrizar" con animación.
+      window._ticketShouldLand = true;
+      setTimeout(() => {
+        if (successOverlay) successOverlay.classList.add("hidden");
+        ticket.classList.remove("ticket-fly-up");  // limpiar para el próximo registro
+        checkMyTicketStatus();                      // pintar el ticket que aterriza arriba
+      }, 550);  // igual a la duración de la animación fly-up
+    } else {
+      if (successOverlay) successOverlay.classList.add("hidden");
+    }
   });
 }
 
@@ -1187,12 +1202,13 @@ function checkMyTicketStatus() {
         </div>
       `;
     } else {
-      // Further back in queue
-      alertContainer.className = "ticket-alert-card alert-waiting"; // Neutral style
+      // Ticket verde que "aterriza" arriba del container, con el número.
+      const landClass = window._ticketShouldLand ? " ticket-land" : "";
+      alertContainer.className = "ticket-alert-card alert-ticket alert-waiting" + landClass;
       alertContainer.innerHTML = `
         <div class="ticket-alert-content">
           <div class="ticket-alert-title">
-            <span>⏱️</span> Su Ticket está en Espera
+            <span>🎫</span> Su Ticket está en Espera
           </div>
           <div class="ticket-alert-desc">
             Hay <strong>${myIndex}</strong> personas por delante de usted. Espere en la sala hasta ser llamado.
@@ -1203,6 +1219,8 @@ function checkMyTicketStatus() {
           <button class="btn-clear-alert" onclick="clearMyTicketAlert()">Salir de Fila</button>
         </div>
       `;
+      // Consumir el flag para que no vuelva a animar en cada refresco.
+      window._ticketShouldLand = false;
     }
   } else if (guard.status === "En Examen") {
     // Assigned to a PC!
