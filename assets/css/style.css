@@ -451,6 +451,19 @@ body {
   to { transform: rotate(360deg); }
 }
 
+/* OVERLAY: estado de ADVERTENCIA (RUT ya registrado) */
+.card.card-warning {
+  border-top: 6px solid var(--warning);
+}
+.success-icon-wrap.icon-warn {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+  color: #B45309 !important;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.10);
+}
+.card-warning #overlay-title {
+  line-height: 1.25;
+}
+
 .success-icon-wrap {
   width: 64px;
   height: 64px;
