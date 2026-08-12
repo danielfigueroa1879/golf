@@ -2097,3 +2097,59 @@ body {
     padding-left: 0.1rem;
   }
 }
+
+/* ============================================
+   REGISTRO DE LLEGADA — fondo verde claro + orillas del container
+   ============================================ */
+#tab-registro {
+  background-color: #eaf6ea;              /* verde claro suave */
+  border-radius: var(--border-radius);
+  padding: 1.25rem 0.75rem 0.5rem;
+  margin-top: 0.5rem;
+}
+#tab-registro .card-hero {
+  border: 1.5px solid #146314;            /* orillas marcadas, verde institucional */
+  border-top: 5px solid #146314;
+  box-shadow: 0 6px 18px rgba(20, 99, 20, 0.12);
+}
+
+/* ============================================
+   TICKET QUE "VUELA" — sale del overlay y aterriza en la alerta
+   ============================================ */
+/* El ticket del overlay se desvanece subiendo al cerrar */
+.ticket-fly-up {
+  animation: ticket-fly-up 0.55s ease-in forwards;
+}
+@keyframes ticket-fly-up {
+  0%   { transform: translateY(0) scale(1);      opacity: 1; }
+  100% { transform: translateY(-90px) scale(0.82); opacity: 0; }
+}
+
+/* El ticket de la alerta aterriza desde arriba */
+.ticket-land {
+  animation: ticket-land 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes ticket-land {
+  0%   { transform: translateY(-70px) scale(0.9); opacity: 0; }
+  60%  { transform: translateY(6px)  scale(1.02); opacity: 1; }
+  100% { transform: translateY(0)    scale(1);    opacity: 1; }
+}
+
+/* Tarjeta de alerta convertida en "ticket" verde con número grande */
+.ticket-alert-card.alert-ticket {
+  background: linear-gradient(135deg, #146314, #1b7a1b);
+  border: 2px solid #d4af37;
+  color: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(20, 99, 20, 0.28);
+  margin-top: 0.75rem;
+}
+.ticket-alert-card.alert-ticket .ticket-alert-title,
+.ticket-alert-card.alert-ticket .ticket-alert-desc {
+  color: #ffffff;
+}
+.ticket-alert-card.alert-ticket .ticket-alert-number {
+  color: #ffffff;
+  font-size: 2rem;
+  font-weight: 800;
+}
