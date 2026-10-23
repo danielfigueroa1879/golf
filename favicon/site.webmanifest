@@ -4,13 +4,13 @@
   "description": "Panel de Control Administrativo para gestionar la fila de examen OS10 Coquimbo",
   "icons": [
     {
-      "src": "web-app-manifest-192x192.png?v=2",
+      "src": "web-app-manifest-192x192.png?v=3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "web-app-manifest-512x512.png?v=2",
+      "src": "web-app-manifest-512x512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
