@@ -1,4 +1,4 @@
-const CACHE_NAME = 'admin-os10-v29';
+const CACHE_NAME = 'admin-os10-v30';
 const ASSETS = [
   './pages/admin.html',
   './pages/modificar.html',
@@ -6,10 +6,10 @@ const ASSETS = [
   './assets/js/app.js?v=3.28',
   './assets/images/logo-os10.webp',
   './assets/images/logo-os.webp',
-  './favicon/favicon.ico',
+  './favicon/favicon.ico?v=2',
   './favicon/site.webmanifest',
-  './favicon/web-app-manifest-192x192.png',
-  './favicon/web-app-manifest-512x512.png'
+  './favicon/web-app-manifest-192x192.png?v=2',
+  './favicon/web-app-manifest-512x512.png?v=2'
 ];
 
 // Install Event
