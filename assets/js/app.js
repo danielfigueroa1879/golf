@@ -1319,9 +1319,9 @@ function checkMyTicketStatus() {
     alertContainer.innerHTML = `
       <div class="ticket gold-ticket">
         <div class="gold-ticket-shine"></div>
-        <div style="position: absolute; right: -10px; bottom: -10px; opacity: 0.08; pointer-events: none; width: 100px; height: 100px; background: url('assets/images/logo-os10.webp') no-repeat center center; background-size: contain;"></div>
+        <div style="position: absolute; right: -10px; bottom: -10px; opacity: 0.08; pointer-events: none; width: 100px; height: 100px; background: url('assets/images/logo-os10.webp?v=2') no-repeat center center; background-size: contain;"></div>
         <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255, 255, 255, 0.2); padding-bottom: 0.4rem; margin-bottom: 0.5rem; position: relative; z-index: 2;">
-          <img src="assets/images/logo-os10.webp" alt="Logo OS10" style="height: 30px; width: auto; object-fit: contain; background-color: #ffffff; border: 1.5px solid #ffffff; border-radius: 4px; padding: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">
+          <img src="assets/images/logo-os10.webp?v=2" alt="Logo OS10" style="height: 30px; width: auto; object-fit: contain; background-color: #ffffff; border: 1.5px solid #ffffff; border-radius: 4px; padding: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">
           <span style="font-size: 0.7rem; font-weight: 700; color: #ffffff; background-color: #146314; padding: 3px 8px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.08em; box-shadow: 0 2px 4px rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.2);">Examen O.S.10</span>
         </div>
         <div class="ticket-number" style="position: relative; z-index: 2; margin: 0.15rem 0; font-size: 2.1rem; line-height: 1; ${numberColorStyle}">#${guard.orderNum || '…'}</div>
