@@ -1,4 +1,4 @@
-const CACHE_NAME = 'admin-os10-v28';
+const CACHE_NAME = 'admin-os10-v29';
 const ASSETS = [
   './pages/admin.html',
   './pages/modificar.html',
