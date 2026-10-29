@@ -343,6 +343,15 @@ function deriveComputers(guards) {
   return comps;
 }
 
+// Marca de tiempo para un cambio sobre un guardia: SIEMPRE mayor que la que
+// ya tenía. Si el registro se creó en un celular con el reloj adelantado, su
+// updatedAt queda "en el futuro" y un cambio hecho con Date.now() perdería la
+// fusión (pickNewerGuard) contra la copia vieja del servidor: p. ej. al asignar
+// PC el guardia volvía a "En Espera" y el computador seguía "Disponible".
+function nextUpdatedAt(guard) {
+  return Math.max(Date.now(), (Number(guard && guard.updatedAt) || 0) + 1);
+}
+
 // Rango del estado en el ciclo del examen (mayor = más avanzado).
 function guardStatusRank(s) {
   if (s === "Finalizado") return 3;
@@ -1887,7 +1896,7 @@ if (editGuardForm) {
       delete guard.timeAlertShown;
     }
 
-    guard.updatedAt = Date.now();
+    guard.updatedAt = nextUpdatedAt(guard);
 
     // computers derivado de guards (no tocar state.computers manualmente)
     state.computers = deriveComputers(state.guards);
@@ -2162,7 +2171,7 @@ if (finishExamForm) {
     activeGuardForFinishing.examTime = new Date().toTimeString().split(' ')[0];
     activeGuardForFinishing.examEndTimeStr = activeGuardForFinishing.examTime;
     activeGuardForFinishing.grade = calculateChileanGrade(scoreFloat);
-    activeGuardForFinishing.updatedAt = Date.now();
+    activeGuardForFinishing.updatedAt = nextUpdatedAt(activeGuardForFinishing);
 
     // El PC se libera solo: al quedar el guardia "Finalizado", deriveComputers
     // ya no lo cuenta como ocupado.
@@ -2274,7 +2283,7 @@ async function assignGuardToPc(guardId, pcNum) {
   guard.pcAssigned = pcNum;
   guard.examStartTime = Date.now();
   guard.examStartTimeStr = new Date().toTimeString().split(' ')[0];
-  guard.updatedAt = Date.now();
+  guard.updatedAt = nextUpdatedAt(guard);
 
   // Nuevo ciclo de examen → permitir que el aviso de 30 min pueda mostrarse otra vez.
   if (typeof alertedTimeGuards !== "undefined") {
