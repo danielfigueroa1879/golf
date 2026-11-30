@@ -796,6 +796,36 @@ function updateTwoWordsWarning(input) {
   return single;
 }
 
+// Ventana emergente para confirmar nombre con una sola palabra.
+// Devuelve una promesa: true = continuar, false = corregir.
+function askNameCheck(unNombre, unApellido, fullName) {
+  const overlay = document.getElementById("name-check-overlay");
+  if (!overlay) return Promise.resolve(true);
+  const msg = document.getElementById("name-check-msg");
+  const preview = document.getElementById("name-check-preview");
+  const okBtn = document.getElementById("name-check-ok");
+  const fixBtn = document.getElementById("name-check-fix");
+  let texto;
+  if (unNombre && unApellido) texto = "Usted ingresó un solo nombre y un solo apellido.";
+  else if (unNombre) texto = "Usted ingresó un solo nombre.";
+  else texto = "Usted ingresó un solo apellido.";
+  if (msg) msg.innerText = texto;
+  if (preview) preview.innerText = fullName;
+  overlay.classList.remove("hidden");
+  return new Promise(resolve => {
+    const close = (val) => {
+      overlay.classList.add("hidden");
+      okBtn.removeEventListener("click", onOk);
+      fixBtn.removeEventListener("click", onFix);
+      resolve(val);
+    };
+    const onOk = () => close(true);
+    const onFix = () => close(false);
+    okBtn.addEventListener("click", onOk);
+    fixBtn.addEventListener("click", onFix);
+  });
+}
+
 function initFormValidation() {
   if (nombresInput && apellidosInput) {
     [nombresInput, apellidosInput].forEach(input => {
@@ -1043,9 +1073,19 @@ if (registroForm) {
     
     if (hasErrors) return;
 
-    // Nota: si escribió un solo nombre/apellido NO se bloquea ni se muestra
-    // alerta (hay personas con un solo nombre o apellido). Solo queda la
-    // sugerencia suave bajo el campo.
+    // AVISO EMERGENTE (amable, no de error): si escribió un solo nombre o un
+    // solo apellido, se le pide verificar. Puede continuar si su carnet
+    // realmente tiene uno solo.
+    const unNombre = countWords(nombresVal) < 2;
+    const unApellido = countWords(apellidosVal) < 2;
+    if (unNombre || unApellido) {
+      const continuar = await askNameCheck(unNombre, unApellido,
+        `${toUpperText(nombresVal)} ${toUpperText(apellidosVal)}`);
+      if (!continuar) {
+        (unNombre ? nombresInput : apellidosInput).focus();
+        return;
+      }
+    }
 
     const today = new Date();
     const timeStr = today.toTimeString().split(' ')[0];
