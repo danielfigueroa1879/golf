@@ -782,6 +782,20 @@ function initRutFormatter() {
   });
 }
 
+// Cuenta las palabras de un campo de nombre/apellido
+function countWords(text) {
+  return (text || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+// Muestra/oculta el aviso de "solo un nombre/apellido"
+function updateTwoWordsWarning(input) {
+  const warn = document.getElementById(`${input.id}-warn`);
+  const single = countWords(input.value) === 1;
+  input.classList.toggle("warn", single);
+  if (warn) warn.style.display = single ? "block" : "none";
+  return single;
+}
+
 function initFormValidation() {
   if (nombresInput && apellidosInput) {
     [nombresInput, apellidosInput].forEach(input => {
@@ -792,7 +806,11 @@ function initFormValidation() {
         } else {
           input.classList.remove("valid");
         }
+        // Mientras escribe, si ya tenía el aviso, actualizarlo
+        if (input.classList.contains("warn")) updateTwoWordsWarning(input);
       });
+      // Al salir del campo, avisar si puso una sola palabra
+      input.addEventListener("blur", () => updateTwoWordsWarning(input));
     });
   }
 
@@ -1024,6 +1042,29 @@ if (registroForm) {
     }
     
     if (hasErrors) return;
+
+    // AVISO: se piden DOS nombres y DOS apellidos. Si puso solo uno, alertar.
+    // Se permite continuar sólo si confirma que su carnet tiene uno solo.
+    const unNombre = countWords(nombresVal) < 2;
+    const unApellido = countWords(apellidosVal) < 2;
+    if (unNombre || unApellido) {
+      updateTwoWordsWarning(nombresInput);
+      updateTwoWordsWarning(apellidosInput);
+      const faltan = [
+        unNombre ? "un solo NOMBRE (se piden sus dos nombres)" : "",
+        unApellido ? "un solo APELLIDO (se piden apellido paterno y materno)" : ""
+      ].filter(Boolean).join("\n• ");
+      const continuar = confirm(
+        `⚠️ ATENCIÓN\n\nUsted ingresó:\n• ${faltan}\n\n` +
+        `Debe escribir su nombre COMPLETO tal como aparece en su carnet.\n\n` +
+        `Presione CANCELAR para corregir.\n` +
+        `Presione ACEPTAR sólo si su carnet realmente tiene uno solo.`
+      );
+      if (!continuar) {
+        (unNombre ? nombresInput : apellidosInput).focus();
+        return;
+      }
+    }
     
     const today = new Date();
     const timeStr = today.toTimeString().split(' ')[0];
@@ -1167,6 +1208,8 @@ if (registroForm) {
     rutInput.classList.remove("valid");
     nombresInput.classList.remove("valid");
     apellidosInput.classList.remove("valid");
+    updateTwoWordsWarning(nombresInput);
+    updateTwoWordsWarning(apellidosInput);
     if (empresaSelect) {
       empresaSelect.classList.remove("valid", "invalid");
     }

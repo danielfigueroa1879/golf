@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=3.30">
+  <link rel="stylesheet" href="assets/css/style.css?v=3.31">
 </head>
 <body>
 
@@ -72,13 +72,15 @@
             </div>
             
             <div class="form-group">
-              <label for="nombres">Nombres</label>
-              <input type="text" id="nombres" placeholder="Ej: Juan Andrés" required>
+              <label for="nombres">Nombres <small class="field-hint">(ingrese sus DOS nombres)</small></label>
+              <input type="text" id="nombres" placeholder="Ej: Juan Andrés" autocomplete="given-name" required>
+              <span class="warn-msg" id="nombres-warn">⚠️ Ingresó un solo nombre. Escriba sus DOS nombres tal como aparecen en su carnet.</span>
             </div>
             
             <div class="form-group">
-              <label for="apellidos">Apellidos</label>
-              <input type="text" id="apellidos" placeholder="Ej: Pérez González" required>
+              <label for="apellidos">Apellidos <small class="field-hint">(paterno y materno)</small></label>
+              <input type="text" id="apellidos" placeholder="Ej: Pérez González" autocomplete="family-name" required>
+              <span class="warn-msg" id="apellidos-warn">⚠️ Ingresó un solo apellido. Escriba sus DOS apellidos (paterno y materno).</span>
             </div>
             
             <div class="form-group">
@@ -265,7 +267,7 @@
 
   <!-- Supabase Client SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/app.js?v=3.30"></script>
+  <script src="assets/js/app.js?v=3.31"></script>
   
   <!-- Bloquear el prompt de instalación PWA en esta página pública de registro -->
   <script>

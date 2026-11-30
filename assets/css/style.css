@@ -305,6 +305,24 @@ body {
   font-weight: 500;
 }
 
+.warn-msg {
+  display: none;
+  font-size: 0.8rem;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.field-hint {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: #b45309;
+}
+
+.form-group input.warn {
+  border-color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.06);
+}
+
 .success-msg {
   display: none;
   font-size: 0.8rem;
