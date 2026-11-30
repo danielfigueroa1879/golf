@@ -1043,29 +1043,10 @@ if (registroForm) {
     
     if (hasErrors) return;
 
-    // AVISO: se piden DOS nombres y DOS apellidos. Si puso solo uno, alertar.
-    // Se permite continuar sólo si confirma que su carnet tiene uno solo.
-    const unNombre = countWords(nombresVal) < 2;
-    const unApellido = countWords(apellidosVal) < 2;
-    if (unNombre || unApellido) {
-      updateTwoWordsWarning(nombresInput);
-      updateTwoWordsWarning(apellidosInput);
-      const faltan = [
-        unNombre ? "un solo NOMBRE (se piden sus dos nombres)" : "",
-        unApellido ? "un solo APELLIDO (se piden apellido paterno y materno)" : ""
-      ].filter(Boolean).join("\n• ");
-      const continuar = confirm(
-        `⚠️ ATENCIÓN\n\nUsted ingresó:\n• ${faltan}\n\n` +
-        `Debe escribir su nombre COMPLETO tal como aparece en su carnet.\n\n` +
-        `Presione CANCELAR para corregir.\n` +
-        `Presione ACEPTAR sólo si su carnet realmente tiene uno solo.`
-      );
-      if (!continuar) {
-        (unNombre ? nombresInput : apellidosInput).focus();
-        return;
-      }
-    }
-    
+    // Nota: si escribió un solo nombre/apellido NO se bloquea ni se muestra
+    // alerta (hay personas con un solo nombre o apellido). Solo queda la
+    // sugerencia suave bajo el campo.
+
     const today = new Date();
     const timeStr = today.toTimeString().split(' ')[0];
     const submitBtn = registroForm.querySelector('button[type="submit"]');
