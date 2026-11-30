@@ -782,6 +782,50 @@ function initRutFormatter() {
   });
 }
 
+// Cuenta las palabras de un campo de nombre/apellido
+function countWords(text) {
+  return (text || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+// Muestra/oculta el aviso de "solo un nombre/apellido"
+function updateTwoWordsWarning(input) {
+  const warn = document.getElementById(`${input.id}-warn`);
+  const single = countWords(input.value) === 1;
+  input.classList.toggle("warn", single);
+  if (warn) warn.style.display = single ? "block" : "none";
+  return single;
+}
+
+// Ventana emergente para confirmar nombre con una sola palabra.
+// Devuelve una promesa: true = continuar, false = corregir.
+function askNameCheck(unNombre, unApellido, fullName) {
+  const overlay = document.getElementById("name-check-overlay");
+  if (!overlay) return Promise.resolve(true);
+  const msg = document.getElementById("name-check-msg");
+  const preview = document.getElementById("name-check-preview");
+  const okBtn = document.getElementById("name-check-ok");
+  const fixBtn = document.getElementById("name-check-fix");
+  let texto;
+  if (unNombre && unApellido) texto = "Usted ingresó un solo nombre y un solo apellido.";
+  else if (unNombre) texto = "Usted ingresó un solo nombre.";
+  else texto = "Usted ingresó un solo apellido.";
+  if (msg) msg.innerText = texto;
+  if (preview) preview.innerText = fullName;
+  overlay.classList.remove("hidden");
+  return new Promise(resolve => {
+    const close = (val) => {
+      overlay.classList.add("hidden");
+      okBtn.removeEventListener("click", onOk);
+      fixBtn.removeEventListener("click", onFix);
+      resolve(val);
+    };
+    const onOk = () => close(true);
+    const onFix = () => close(false);
+    okBtn.addEventListener("click", onOk);
+    fixBtn.addEventListener("click", onFix);
+  });
+}
+
 function initFormValidation() {
   if (nombresInput && apellidosInput) {
     [nombresInput, apellidosInput].forEach(input => {
@@ -792,7 +836,11 @@ function initFormValidation() {
         } else {
           input.classList.remove("valid");
         }
+        // Mientras escribe, si ya tenía el aviso, actualizarlo
+        if (input.classList.contains("warn")) updateTwoWordsWarning(input);
       });
+      // Al salir del campo, avisar si puso una sola palabra
+      input.addEventListener("blur", () => updateTwoWordsWarning(input));
     });
   }
 
@@ -1024,7 +1072,21 @@ if (registroForm) {
     }
     
     if (hasErrors) return;
-    
+
+    // AVISO EMERGENTE (amable, no de error): si escribió un solo nombre o un
+    // solo apellido, se le pide verificar. Puede continuar si su carnet
+    // realmente tiene uno solo.
+    const unNombre = countWords(nombresVal) < 2;
+    const unApellido = countWords(apellidosVal) < 2;
+    if (unNombre || unApellido) {
+      const continuar = await askNameCheck(unNombre, unApellido,
+        `${toUpperText(nombresVal)} ${toUpperText(apellidosVal)}`);
+      if (!continuar) {
+        (unNombre ? nombresInput : apellidosInput).focus();
+        return;
+      }
+    }
+
     const today = new Date();
     const timeStr = today.toTimeString().split(' ')[0];
     const submitBtn = registroForm.querySelector('button[type="submit"]');
@@ -1167,6 +1229,8 @@ if (registroForm) {
     rutInput.classList.remove("valid");
     nombresInput.classList.remove("valid");
     apellidosInput.classList.remove("valid");
+    updateTwoWordsWarning(nombresInput);
+    updateTwoWordsWarning(apellidosInput);
     if (empresaSelect) {
       empresaSelect.classList.remove("valid", "invalid");
     }

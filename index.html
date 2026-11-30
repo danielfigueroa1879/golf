@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=3.30">
+  <link rel="stylesheet" href="assets/css/style.css?v=3.33">
 </head>
 <body>
 
@@ -72,13 +72,15 @@
             </div>
             
             <div class="form-group">
-              <label for="nombres">Nombres</label>
-              <input type="text" id="nombres" placeholder="Ej: Juan Andrés" required>
+              <label for="nombres">Nombres <small class="field-hint">(si tiene dos, escriba ambos)</small></label>
+              <input type="text" id="nombres" placeholder="Ej: Juan Andrés" autocomplete="given-name" required>
+              <span class="warn-msg" id="nombres-warn">Si tiene dos nombres, escríbalos ambos tal como aparecen en su carnet.</span>
             </div>
             
             <div class="form-group">
-              <label for="apellidos">Apellidos</label>
-              <input type="text" id="apellidos" placeholder="Ej: Pérez González" required>
+              <label for="apellidos">Apellidos <small class="field-hint">(paterno y materno, si tiene)</small></label>
+              <input type="text" id="apellidos" placeholder="Ej: Pérez González" autocomplete="family-name" required>
+              <span class="warn-msg" id="apellidos-warn">Si tiene dos apellidos, escriba paterno y materno.</span>
             </div>
             
             <div class="form-group">
@@ -120,6 +122,20 @@
             Ingresar a la Fila
           </button>
         </form>
+      </div>
+
+      <!-- AVISO: UN SOLO NOMBRE / APELLIDO (no bloquea, solo confirma) -->
+      <div id="name-check-overlay" class="overlay hidden">
+        <div class="card card-success animate-pop name-check-card">
+          <h3>Verifique su nombre</h3>
+          <p id="name-check-msg"></p>
+          <div class="name-check-preview" id="name-check-preview"></div>
+          <p class="name-check-note">Escriba su nombre completo tal como aparece en su carnet. Si su carnet tiene uno solo, presione <strong>"Sí, está correcto"</strong>.</p>
+          <div class="name-check-actions">
+            <button type="button" id="name-check-fix" class="btn btn-outline">Corregir</button>
+            <button type="button" id="name-check-ok" class="btn btn-primary">Sí, está correcto</button>
+          </div>
+        </div>
       </div>
 
       <!-- SUCCESS OVERLAY MODAL -->
@@ -265,7 +281,7 @@
 
   <!-- Supabase Client SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/app.js?v=3.30"></script>
+  <script src="assets/js/app.js?v=3.33"></script>
   
   <!-- Bloquear el prompt de instalación PWA en esta página pública de registro -->
   <script>
