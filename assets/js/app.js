@@ -81,6 +81,48 @@ async function requireMasterPin(actionLabel) {
   return true;
 }
 
+// Editar datos de un guardia (nombre, apellidos, RUT, etc.) acepta el PIN de
+// ADMINISTRADOR (colegas) o la CLAVE MAESTRA (desarrollador). Usa la misma
+// ventana de 9 minutos de actividad continua.
+let editSessionAuthorized = false;
+let editSessionLastActivity = 0;
+['click', 'keydown', 'touchstart'].forEach((ev) => {
+  document.addEventListener(ev, () => {
+    if (editSessionAuthorized) editSessionLastActivity = Date.now();
+  }, { passive: true });
+});
+
+async function requireEditPin(actionLabel) {
+  if (isMasterSessionValid()) {
+    masterSessionLastActivity = Date.now();
+    return true;
+  }
+  if (editSessionAuthorized && Date.now() - editSessionLastActivity < MASTER_SESSION_IDLE_MS) {
+    editSessionLastActivity = Date.now();
+    return true;
+  }
+  editSessionAuthorized = false;
+
+  const label = actionLabel || "esta acción";
+  const pin = prompt(`🔒 Seguridad requerida\n\nPara ${label} ingrese el PIN de ADMINISTRADOR:\n\n(Válido por 9 minutos de actividad continua.)`);
+  if (pin === null) return false;
+
+  const okAdmin = await verifyPinOnServer('verify_admin_pin', pin);
+  const ok = okAdmin === true ? true : await verifyPinOnServer('verify_master_pin', pin);
+  if (ok === null && okAdmin === null) {
+    alert("Sin conexión al servidor. La verificación de la clave requiere conexión activa.");
+    return false;
+  }
+  if (ok !== true) {
+    alert("PIN incorrecto. Los cambios no fueron guardados.");
+    return false;
+  }
+
+  editSessionAuthorized = true;
+  editSessionLastActivity = Date.now();
+  return true;
+}
+
 let state = {
   guards: [], // Array of objects: { id, orderNum, nombres, apellidos, rut, empresa, time, status, pcAssigned }
   computers: {
@@ -1909,8 +1951,8 @@ if (editGuardForm) {
     const guard = state.guards.find(g => g.id === id);
     if (!guard) return;
 
-    // Doble seguridad: guardar cambios requiere clave maestra (validada en servidor)
-    if (!(await requireMasterPin("guardar cambios en el registro del guardia"))) return;
+    // Guardar cambios requiere PIN de administrador o clave maestra (validado en servidor)
+    if (!(await requireEditPin("guardar cambios en el registro del guardia"))) return;
 
     guard.nombres = toUpperText(document.getElementById("edit-nombres").value);
     guard.apellidos = toUpperText(document.getElementById("edit-apellidos").value);
